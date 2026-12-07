@@ -48,7 +48,7 @@ input,select,textarea{font-size:17px;border:2px solid var(--line);background:var
   <div class="logo" aria-hidden="true"><i>A</i><i>B</i><i>C</i></div>
   <h1>えいたんご</h1></div>
   <span class="sp"></span>
-  <span class="badge" id="store">読み込み中</span>
+  <span class="badge" id="store" data-act="acct" role="button" style="cursor:pointer">読み込み中</span>
   <span id="sndslot" style="width:40px;height:40px;flex:none"></span>
   <button id="adminBtn" data-act="gate">おとなの設定</button>
 </header>
@@ -135,6 +135,9 @@ textarea{min-height:200px;font-family:Fredoka,"M PLUS Rounded 1c",sans-serif}
 <div id="modal"></div>
 <div id="toast" role="status"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -171,19 +174,51 @@ function put(path,data){if(!S.db)return saveLocal();wq[path]=(wq[path]||Promise.
 function drop(path){if(!S.db)return saveLocal();wq[path]=(wq[path]||Promise.resolve()).then(()=>S.db.doc(path).delete()).catch(()=>toast('削除できませんでした'))}
 const saveCfg=()=>put('app/config',S.cfg), saveSet=s=>put('sets/'+s.id,s), saveProg=k=>put('progress/'+k,S.prog[k]);
 
-async function init(){
- let db=null;
- try{const c=window.claude;if(c&&typeof c.use==='function')db=await c.use('db')}catch(e){}
- ttsP=initTTS().finally(()=>{ttsDone=true});
- if(!db){await loadLocal();S.ready=true;$('#store').textContent='この端末に保存';render();return}
- S.db=db;$('#store').textContent='全iPadで共有';
- const seen={};let n=0;
+const FBC={apiKey:"AIzaSyC2RjBRhcH3X1UkW-LxsazSihN630FToSU",authDomain:"eitango-68874.firebaseapp.com",projectId:"eitango-68874",storageBucket:"eitango-68874.firebasestorage.app",messagingSenderId:"414036296492",appId:"1:414036296492:web:0a331bdba7420b1026e289"};
+const FAM='families/hoshi/';let FBA=null,FBU=null;
+function fbInit(){if(FBA!==null)return FBA;try{if(!window.firebase){FBA=false;return FBA}firebase.initializeApp(FBC);try{firebase.firestore().enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}FBA=firebase.auth()}catch(e){FBA=false}return FBA}
+const fsWrap=fs=>({doc:p=>fs.doc(FAM+p),collection:p=>fs.collection(FAM+p)});
+const setBadge=()=>{const b=$('#store');if(!b)return;b.textContent=S.db?'☁ 家族で共有':'この端末だけ・ログイン';b.style.background=S.db?'rgba(255,255,255,.2)':'#fff';b.style.color=S.db?'#fff':'#c0502f'};
+async function login(){const A=fbInit();if(!A){toast('ネットにつながっていません');return}const pv=new firebase.auth.GoogleAuthProvider();pv.setCustomParameters({prompt:'select_account'});
+ try{await A.signInWithPopup(pv)}catch(e){const c=(e&&e.code)||'';if(/popup-blocked|operation-not-supported|web-storage/.test(c)){try{await A.signInWithRedirect(pv)}catch(e2){toast('ログインできませんでした（'+(e2.code||'error')+'）')}}else if(!/popup-closed|cancelled/.test(c))toast('ログインできませんでした（'+c+'）')}}
+async function startCloud(u){
+ const db=fsWrap(firebase.firestore());let cfgSnap;
+ try{cfgSnap=await db.doc('app/config').get()}catch(e){toast('このアカウント（'+u.email+'）は使えません。家族のアカウントでログインしてください');try{await firebase.auth().signOut()}catch(_){}return false}
+ if(!cfgSnap.exists){toast('この端末の記録をクラウドに移しています…');
+  if(!S.sets.length)await loadLocal();
+  await db.doc('app/config').set(S.cfg);
+  for(const k in S.prog)await db.doc('progress/'+k).set(S.prog[k]);
+  for(const s of S.sets)await db.doc('sets/'+s.id).set(s)}
+ else{try{const mk='eitango-merged-'+u.uid;if(!localStorage.getItem(mk)){const d=JSON.parse(localStorage.getItem(LK)||'null');if(d&&d.prog)await mergeProg(db,d.prog,false);localStorage.setItem(mk,'1')}}catch(e){}}
+ S.db=db;S.ready=false;setBadge();subscribe(db);return true}
+function mergeCards(a,b){const c=Object.assign({},a.cards||{});for(const w in (b.cards||{})){const x=b.cards[w];if(!c[w]||(x.last||0)>(c[w].last||0))c[w]=x}
+ const seen=new Set();const log=(a.log||[]).concat(b.log||[]).filter(l=>{const k=l.t+'|'+l.w;if(seen.has(k))return false;seen.add(k);return true}).sort((x,y)=>x.t-y.t);return {cards:c,log}}
+function mergeDays(a,b){const d=Object.assign({},a.days||{});for(const k in (b.days||{})){const x=b.days[k],y=d[k];d[k]=!y?x:{n:Math.max(x.n||0,y.n||0),ok:Math.max(x.ok||0,y.ok||0),nw:Math.max(x.nw||0,y.nw||0)}}return {days:d}}
+async function mergeProg(db,prog,toastIt){let n=0;for(const k in prog){const ref=db.doc('progress/'+k);const s=await ref.get();const cur=s.exists?s.data():null;const v=prog[k];
+  const nv=!cur?v:k.endsWith('__daily')?mergeDays(cur,v):mergeCards(cur,v);await ref.set(nv);n++}if(toastIt)toast(n+'件の記録を取り込みました')}
+function subscribe(db){const seen={};let n=0;
  const t=setTimeout(()=>{if(!S.ready)toast('データにつながりません。通信を確認してください')},10000);
- const mark=k=>{if(!seen[k]){seen[k]=1;n++}if(n>=3&&!S.ready){S.ready=true;clearTimeout(t);setTimeout(seedSets,500)}if(!Q)render()};
+ const mark=k=>{if(!seen[k]){seen[k]=1;n++}if(n>=3&&!S.ready){S.ready=true;clearTimeout(t);setTimeout(syncSets,500)}if(!Q)render()};
  const fail=e=>{clearTimeout(t);toast('データの読み込みに失敗しました（'+((e&&e.code)||'error')+'）')};
  db.doc('app/config').onSnapshot(s=>{if(s.exists)S.cfg=Object.assign(clone(DEF),s.data());mark('c')},fail);
- db.collection('sets').onSnapshot(s=>{S.sets=s.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(a.created||0)-(b.created||0));mark('s');seedSets()},fail);
- db.collection('progress').onSnapshot(s=>{const p={};s.docs.forEach(d=>p[d.id]=d.data());S.prog=p;mark('p')},fail);
+ db.collection('sets').onSnapshot(s=>{S.sets=s.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(a.created||0)-(b.created||0));mark('s')},fail);
+ db.collection('progress').onSnapshot(s=>{const p={};s.docs.forEach(d=>p[d.id]=d.data());S.prog=p;mark('p')},fail)}
+let syncing=false;async function syncSets(){if(syncing||!S.db)return;syncing=true;try{const r=await fetch('data/sets.json',{cache:'no-cache'});const arr=await r.json();const have=new Set(S.sets.map(x=>x.id));const add=arr.filter(x=>!have.has(x.id));
+ for(const x of add)await S.db.doc('sets/'+x.id).set(x);if(add.length)toast('あたらしい単語セットが '+add.length+'こ 入りました')}catch(e){}syncing=false}
+function acctModal(){const A=fbInit();const u=A&&A.currentUser;
+ $('#modal').innerHTML=`<div class="modal"><div class="panel"><h3>記録の保存先</h3>${S.db&&u?`<p>☁ 家族で共有中（${esc(u.email)}）。どの端末でも同じ記録が見られます。</p>
+ <label>記録ファイルを取り込む（.json）<input type="file" id="impF" accept=".json,application/json"></label>
+ <div class="row"><button data-act="logout">ログアウト</button><span class="sp"></span><button class="pri" data-act="gclose">とじる</button></div>`
+ :`<p>いまは、この端末の中だけに保存しています。おとなのGoogleアカウントでログインすると、家族のどの端末でも同じ記録が見られます。</p>
+ <div class="row"><button data-act="gclose">あとで</button><span class="sp"></span><button class="pri" data-act="login">Googleでログイン</button></div>`}</div></div>`;
+ const f=$('#impF');if(f)f.onchange=async()=>{try{const x=JSON.parse(await f.files[0].text());if(x.cfg&&x.cfg.users){const c=clone(S.cfg);x.cfg.users.forEach(v=>{const w=c.users.find(z=>z.id===v.id);if(w)w.name=v.name});await S.db.doc('app/config').set(c)}
+  if(x.prog)await mergeProg(S.db,x.prog,true);$('#modal').innerHTML=''}catch(e){toast('取り込めませんでした')}}}
+async function init(){
+ ttsP=initTTS().finally(()=>{ttsDone=true});
+ await loadLocal();S.ready=true;setBadge();render();
+ const A=fbInit();if(!A)return;
+ try{await A.getRedirectResult()}catch(e){}
+ A.onAuthStateChanged(async u=>{FBU=u;if(u&&!S.db){await startCloud(u)}else if(!u&&S.db){S.db=null;await loadLocal();S.ready=true;setBadge();render()}});
 }
 
 let seeding=false;
@@ -602,7 +637,7 @@ function adminView(){
   <div class="row"><button class="pri" data-act="saveVoice">保存する</button></div>`;
  return `<div class="hd"><h2>おとなの設定</h2><span class="sp"></span><button data-act="home">とじる</button></div>
  <div class="tabs">${T.map(([k,n])=>`<button data-act="tab" data-t="${k}" aria-pressed="${tab===k}">${n}</button>`).join('')}</div><div class="panel">${b}</div>
- <p class="note">保存先：${S.db?'共有データ（このアプリを開いた全iPadで同じ）':'このiPadの中だけ'}。復習間隔は 当日→1日→3日→7日→14日→30日→60日。×の単語は同じ回の3問あとにもう一度出ます。</p>`}
+ <p class="note">保存先：${S.db?'家族で共有（Googleでログインした端末すべてで同じ）':'この端末の中だけ（右上のボタンからログインすると共有）'}。復習間隔は 当日→1日→3日→7日→14日→30日→60日。×の単語は同じ回の3問あとにもう一度出ます。</p>`}
 
 function gate(){if(Date.now()<adminUntil){view='admin';render();return}
  const a=6+Math.floor(Math.random()*9),b=5+Math.floor(Math.random()*9);
@@ -637,6 +672,9 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(t.L[i]===Q.cur.w[t.pos]){t.used.push(i);t.pos++;if(t.pos>=Q.cur.w.length){Q.auto=true;finishAuto(t.miss===0)}else render()}
   else{t.miss++;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')}}
  else if(a==='gate')gate();
+ else if(a==='acct')acctModal();
+ else if(a==='login'){$('#modal').innerHTML='';login()}
+ else if(a==='logout'){firebase.auth().signOut();$('#modal').innerHTML='';toast('ログアウトしました')}
  else if(a==='gclose')$('#modal').innerHTML='';
  else if(a==='tab'){tab=el.dataset.t;render()}
  else if(a==='addSets'){let {out}=parseWords($('#aText').value);if(!out.length){toast('登録できる単語がありません');return}
