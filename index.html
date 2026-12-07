@@ -42,6 +42,7 @@ input,select,textarea{font-size:17px;border:2px solid var(--line);background:var
 .top .logo i:nth-child(2){background:#fff}.top .logo i:nth-child(3){background:#7fd3cf}
 .top button{background:rgba(255,255,255,.18);color:#fff;box-shadow:none;min-height:44px}
 .badge{font-size:13px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.2)}
+@media (max-width:520px){.top{gap:8px;padding:10px 12px}.top h1{font-size:20px;white-space:nowrap}.top .logo i{width:20px;height:20px;font-size:13px}.top .badge{white-space:nowrap;font-size:12px;padding:3px 8px}.top button{font-size:13px;padding:6px 10px;white-space:nowrap}#sndslot{display:none}}
 </style>
 <header class="top">
   <div data-act="home" role="button" aria-label="トップにもどる" style="display:flex;align-items:center;gap:10px;cursor:pointer;-webkit-tap-highlight-color:transparent">
@@ -178,7 +179,7 @@ const FBC={apiKey:"AIzaSyC2RjBRhcH3X1UkW-LxsazSihN630FToSU",authDomain:"eitango-
 const FAM='families/hoshi/';let FBA=null,FBU=null;
 function fbInit(){if(FBA!==null)return FBA;try{if(!window.firebase){FBA=false;return FBA}firebase.initializeApp(FBC);try{firebase.firestore().enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}FBA=firebase.auth()}catch(e){FBA=false}return FBA}
 const fsWrap=fs=>({doc:p=>fs.doc(FAM+p),collection:p=>fs.collection(FAM+p)});
-const setBadge=()=>{const b=$('#store');if(!b)return;b.textContent=S.db?'☁ 家族で共有':'この端末だけ・ログイン';b.style.background=S.db?'rgba(255,255,255,.2)':'#fff';b.style.color=S.db?'#fff':'#c0502f'};
+const setBadge=()=>{const b=$('#store');if(!b)return;b.textContent=S.db?'☁ 共有中':'ログイン';b.style.background=S.db?'rgba(255,255,255,.2)':'#fff';b.style.color=S.db?'#fff':'#c0502f'};
 async function login(){const A=fbInit();if(!A){toast('ネットにつながっていません');return}const pv=new firebase.auth.GoogleAuthProvider();pv.setCustomParameters({prompt:'select_account'});
  try{await A.signInWithPopup(pv)}catch(e){const c=(e&&e.code)||'';if(/popup-blocked|operation-not-supported|web-storage/.test(c)){try{await A.signInWithRedirect(pv)}catch(e2){toast('ログインできませんでした（'+(e2.code||'error')+'）')}}else if(!/popup-closed|cancelled/.test(c))toast('ログインできませんでした（'+c+'）')}}
 async function startCloud(u){
@@ -213,7 +214,11 @@ function acctModal(){const A=fbInit();const u=A&&A.currentUser;
  <div class="row"><button data-act="gclose">あとで</button><span class="sp"></span><button class="pri" data-act="login">Googleでログイン</button></div>`}</div></div>`;
  const f=$('#impF');if(f)f.onchange=async()=>{try{const x=JSON.parse(await f.files[0].text());if(x.cfg&&x.cfg.users){const c=clone(S.cfg);x.cfg.users.forEach(v=>{const w=c.users.find(z=>z.id===v.id);if(w)w.name=v.name});await S.db.doc('app/config').set(c)}
   if(x.prog)await mergeProg(S.db,x.prog,true);$('#modal').innerHTML=''}catch(e){toast('取り込めませんでした')}}}
+const BUILD='202612072111';
+function checkUpdate(){fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{if(v.b&&v.b!==BUILD){const k='eitango-reload-'+v.b;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.reload()}}}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function init(){
+ checkUpdate();
  ttsP=initTTS().finally(()=>{ttsDone=true});
  await loadLocal();S.ready=true;setBadge();render();
  const A=fbInit();if(!A)return;
