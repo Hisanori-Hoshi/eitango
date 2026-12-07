@@ -571,13 +571,13 @@ function userBoard(u){const g=growth(u.id),next=MEDALS.find(m=>m>g.f),got=MEDALS
  </section>`}
 function boardView(list,back){return `<div class="hd"><h2>がんばりボード</h2><span class="sp"></span><button data-act="${back}">もどる</button></div>
  <div class="legend"><span>${icD()} たね＝ちょうせんした</span><span>${icS()} め＝おぼえちゅう</span><span>${icF()} はな＝おぼえた</span><span class="stars">★</span>＝セットの そだちぐあい</div>
- <div class="defs"><b>ことばの いみ（おとな向け）</b>
+ <div class="board">${list.map(userBoard).join('')}</div>
+ <div class="defs" style="margin-top:18px"><b>ことばの いみ（おとな向け）</b>
  <div><b>◯ に なった かず</b>：大人が ◯ を押した回数の合計。同じ単語の ◯ も毎回数える。減らない。</div>
  <div><b>はな（おぼえた）</b>：まちがえずに4回つづけて ◯ になった単語（覚えぐあいの段階が一度でも4以上になった単語）。正解の間に日をあけたかは問わないので、同じ日の4回でもはなになる。一度さいたら、あとでまちがえても減らない。</div>
  <div><b>め（おぼえちゅう）</b>：◯ になったことがあり、段階が1〜3まで来た単語。</div>
  <div><b>たね（ちょうせん）</b>：出題されたが、まだ段階0の単語。</div>
- <div>段階のしくみ：◯で1段上がり、×で2段下がる（0〜6）。段階ごとに次の出題までの間が 1・3・7・14・30・60日 とのびる。</div></div>
- <div class="board">${list.map(userBoard).join('')}</div>`}
+ <div>段階のしくみ：◯で1段上がり、×で2段下がる（0〜6）。段階ごとに次の出題までの間が 1・3・7・14・30・60日 とのびる。</div></div>`}
 
 function render(){
  const app=$('#app');
