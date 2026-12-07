@@ -503,6 +503,55 @@ function chartBlock(u,g){const m=dailyOf(u.id),b=buckets(m,bRange),total=Object.
  <div class="muted" style="margin:10px 0 2px">◯ に なった かず（ぜんぶで）<span style="font-size:11px">・大人が◯を押した回数の合計</span></div>
  ${lineSvg(b,okAll,u.id)}
  <div class="tipline" id="tip-${u.id}">ぼうや てんを タッチすると かずが でるよ</div></div>`}
+
+/* ---------- 英検の見通し ---------- */
+function flowerTimes(uid,pre){const out=[];let first=null;
+ for(const s of S.sets){if(!s.id.startsWith(pre+'_'))continue;const p=S.prog[keyOf(uid,s.id)];if(!p)continue;const st={},hit={};
+  for(const l of (p.log||[]).slice().sort((a,b)=>a.t-b.t)){if(first===null||l.t<first)first=l.t;let v=st[l.w]||0;v=l.ok?Math.min(6,v+1):Math.max(0,v-2);st[l.w]=v;if(v>=4&&!hit[l.w])hit[l.w]=l.t}
+  for(const {w} of s.words){const c=p.cards[w];if(!c)continue;if(first===null||c.last<first)first=c.last;if(Math.max(c.b||0,c.s)>=4)out.push(hit[w]||c.last)}}
+ return {t:out.sort((a,b)=>a-b),first}}
+const wordsOf=pre=>S.sets.filter(s=>s.id.startsWith(pre+'_')).reduce((a,s)=>a+s.words.length,0);
+function forecast(ft,total){const now=Date.now(),cur=ft.t.length,goal=Math.ceil(total*0.8);
+ const since=ft.first?(now-ft.first)/DAY:0,win=Math.max(7,Math.min(28,since));
+ const pace=ft.first?ft.t.filter(t=>t>now-win*DAY).length/win:0;
+ const eta=cur>=goal?now:pace>0?now+(goal-cur)/pace*DAY:null;
+ return {now,cur,goal,total,pace,win,eta,first:ft.first}}
+const ymLab=t=>{const d=new Date(t);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'};
+function examSvg(ft,f,color){const W=700,H=230,L=44,R=14,T=22,B=30,iw=W-L-R,ih=H-T-B,now=f.now;
+ const start0=new Date(f.first||now);start0.setHours(0,0,0,0);start0.setDate(start0.getDate()-((start0.getDay()+6)%7));
+ let end=f.eta&&f.eta>now?f.eta:now+28*DAY;end=Math.min(end+14*DAY,now+3*365*DAY);
+ const weekly=(end-start0)/DAY/7<=30;const pts=[];
+ if(weekly){for(let t=+start0;t<=end;t+=7*DAY)pts.push({s:t,e:t+7*DAY,lab:(new Date(t).getMonth()+1)+'/'+new Date(t).getDate()})}
+ else{let d=new Date(start0.getFullYear(),start0.getMonth(),1);while(+d<=end){const n=new Date(d.getFullYear(),d.getMonth()+1,1);pts.push({s:+d,e:+n,lab:(d.getMonth()===0?d.getFullYear()+'/':'')+(d.getMonth()+1)+'月'});d=n}}
+ const N=pts.length,bw=iw/N,g=Math.min(26,bw*.62),mx=Math.max(f.total*0.85,f.goal*1.1,5);
+ const y=v=>T+ih-Math.min(v,mx)/mx*ih,xT=t=>L+(t-pts[0].s)/(pts[N-1].e-pts[0].s)*iw;
+ const cnt=t=>{let n=0;for(const x of ft.t)if(x<t)n++;return n};
+ const bars=pts.map((p,i)=>{if(p.s>now)return '';const v=cnt(Math.min(p.e,now+1)),cx=L+bw*i+bw/2,yy=y(v),h=T+ih-yy;const cur=p.e>now;
+  const tip=p.lab+(weekly?'の週':'')+'：はな '+v+'こ';return `<g data-act="tip" data-u="ex" data-tip="${esc(tip)}"><title>${esc(tip)}</title>${h>0?`<rect x="${cx-g/2}" y="${yy}" width="${g}" height="${h}" rx="3" fill="${color}" opacity="${cur?1:.55}"/>`:''}</g>`}).join('');
+ const labs=pts.map((p,i)=>{const step=Math.ceil(N/9);return (i%step===0||i===N-1)?`<text x="${L+bw*i+bw/2}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--mute)">${p.lab}</text>`:''}).join('');
+ const t0=Math.max(pts[0].s,now-f.win*DAY),t1=pts[N-1].e;let trend='';
+ if(f.pace>0||f.cur>0){const v0=f.cur-f.pace*(now-t0)/DAY,v1=f.cur+f.pace*(t1-now)/DAY;trend=`<line x1="${xT(t0)}" y1="${y(Math.max(0,v0))}" x2="${xT(t1)}" y2="${y(v1)}" stroke="#a9a9a9" stroke-width="2" stroke-dasharray="5 5"/>`}
+ const gl=`<line x1="${L}" x2="${W-R}" y1="${y(f.goal)}" y2="${y(f.goal)}" stroke="var(--ink)" stroke-width="1" opacity=".55"/><text x="${L+4}" y="${y(f.goal)-5}" font-size="11" fill="var(--ink)">合格ライン ${f.goal}語（80%）</text>`;
+ const nowL=`<line x1="${xT(now)}" x2="${xT(now)}" y1="${T}" y2="${T+ih}" stroke="var(--line)" stroke-width="1"/><text x="${xT(now)+4}" y="${T+10}" font-size="10" fill="var(--mute)">いま</text>`;
+ const etaL=f.eta&&f.eta>now&&f.eta<=t1?`<line x1="${xT(f.eta)}" x2="${xT(f.eta)}" y1="${y(f.goal)}" y2="${T+ih}" stroke="#a9a9a9" stroke-dasharray="3 4"/><circle cx="${xT(f.eta)}" cy="${y(f.goal)}" r="5" fill="var(--card)" stroke="${color}" stroke-width="2.5"/><text x="${Math.min(xT(f.eta),W-R-4)}" y="${y(f.goal)+18}" text-anchor="${xT(f.eta)>W-120?'end':'middle'}" font-size="12" font-weight="700" fill="var(--ink)">${ymLab(f.eta)}ごろ</text>`:'';
+ const ticks=[0,f.goal].map(v=>`<text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v}</text>`).join('');
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="はなの数と合格の見通し" style="display:block">${ticks}${gl}${nowL}${bars}${trend}${etaL}
+ <line x1="${L}" x2="${W-R}" y1="${T+ih}" y2="${T+ih}" stroke="var(--mute)"/>${labs}</svg>`}
+function examLine(f,what){const pc=Math.round(f.cur/Math.max(1,f.total)*100);let s=`いま はな ${f.cur}語（${pc}%）。`;
+ if(f.cur>=f.goal)s+=`合格ラインに とどいています！`;
+ else if(!f.first)s+=`まだ このセットで れんしゅうしていません。`;
+ else if(f.pace<=0)s+=`この${Math.round(f.win)}日 はなが ふえていないので、見通しが出せません。`;
+ else s+=`この${Math.round(f.win)}日のペース（1日 約${f.pace.toFixed(1)}語）だと、${what} <b>${ymLab(f.eta)}ごろ</b>。`;return s}
+function examBlock(u){const color=ucol(u,uIdx(u))[0];
+ const a=flowerTimes(u.id,'eiken5'),b=flowerTimes(u.id,'eiken4'),n5=wordsOf('eiken5'),n4=wordsOf('eiken4');if(!n5&&!n4)return '';
+ const tt={t:a.t.concat(b.t).sort((x,y)=>x-y),first:[a.first,b.first].filter(x=>x).sort()[0]||null};
+ const rows=[['Total（英検5級＋4級の単語 '+(n5+n4)+'語）→ 4級合格の目安',tt,n5+n4,'4級の合格ラインに とどくのは'],
+  ['英検5級の単語（'+n5+'語）→ 5級合格の目安',a,n5,'5級の合格ラインに とどくのは'],
+  ['英検4級の単語（'+n4+'語）',b,n4,'4級の単語で80%に とどくのは']];
+ return `<div class="chartbox" style="margin-top:12px"><b style="font-size:17px">英検の見通し</b>
+ <div class="muted" style="font-size:12px;margin:2px 0 6px">棒＝はな（おぼえた）の数の累計。灰色の点線＝さいきんのペースを のばした線。4級の試験は5級の単語もふくむので、4級合格はTotalで見る。</div>
+ ${rows.map(([t,ft,n,what])=>{const f=forecast(ft,n);return `<div style="margin-top:12px"><div style="font-weight:700">${esc(t)}</div><div class="muted" style="margin:2px 0">${examLine(f,what)}</div>${examSvg(ft,f,color)}</div>`}).join('')}
+ <div class="muted" style="font-size:11px;margin-top:8px">前提：各級の単語の80%が「はな」になれば合格できる、とみなした目安。ペースは直近28日（はじめて間もないときは はじめてからの日数、最短7日）で計算するので、記録が少ないうちは見通しが大きく動く。</div></div>`}
 function userBoard(u){const g=growth(u.id),next=MEDALS.find(m=>m>g.f),got=MEDALS.filter(m=>m<=g.f);
  const groups={};S.sets.forEach(s=>{(groups[series(s.name)]=groups[series(s.name)]||[]).push(s)});
  return `<section class="ub" style="box-shadow:inset 0 0 0 3px ${ucol(u,uIdx(u))[0]}"><div class="ubh">${ava(u,uIdx(u))}<h3>${esc(u.name)}</h3></div>
@@ -512,6 +561,7 @@ function userBoard(u){const g=growth(u.id),next=MEDALS.find(m=>m>g.f),got=MEDALS
  <div class="kpi"><b>${g.streak}</b><span>れんぞく にち</span></div>
  <div class="kpi"><b>${g.tries}</b><span>れんしゅう した かず</span></div></div>
  ${chartBlock(u,g)}
+ ${u.band!=='大人'?examBlock(u):''}
  <div class="medals">${got.map(m=>`<span class="medal" title="${m}こ">${m}</span>`).join('')}${next?`<span class="medal next">${next}</span><span class="goal">あと ${next-g.f}こ で つぎの メダル！</span>`:'<span class="goal">ぜんぶの メダルを あつめたよ！</span>'}</div>
  ${Object.entries(groups).map(([k,arr])=>`<div class="series"><h4>${esc(k)}</h4><div class="tiles2">${arr.map(s=>{const c=g.per[s.id],st=starsOf(c);
   return `<div class="t2${c.f===c.n?' full':''}"><div class="nm">${esc(s.name.replace(/^英検[45]級 /,''))}</div>
