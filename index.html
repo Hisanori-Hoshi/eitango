@@ -164,10 +164,11 @@ let TTS=null, ttsOwnBtn=false, soundOn=null, cloudBroken=false, lastVoice='', vi
 
 /* ---------- 保存（共有DB／この端末） ---------- */
 const LK='eitango-v1';
+const GONE=['daily_05','daily_06','daily_07','daily_08','daily_09','daily_10','daily_11','daily_12'];
 async function loadLocal(){let d=null;try{d=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}
  if(d){S.cfg=Object.assign(clone(DEF),d.cfg||{});S.sets=d.sets||[];S.prog=d.prog||{}}
  else{try{const r=await fetch('data/init.json',{cache:'no-cache'});const x=await r.json();S.cfg=Object.assign(clone(DEF),x.cfg||{});S.prog=x.prog||{}}catch(e){}}
- try{const r=await fetch('data/sets.json',{cache:'no-cache'});const arr=await r.json();const have=new Set(S.sets.map(s=>s.id));let add=0;arr.forEach(s=>{if(!have.has(s.id)){S.sets.push(s);add++}});if(add&&d)toast('あたらしい単語セットが '+add+'こ 入りました')}catch(e){}
+ try{const r=await fetch('data/sets.json',{cache:'no-cache'});const arr=await r.json();const have=new Set(S.sets.map(s=>s.id));let add=0;arr.forEach(s=>{const i=S.sets.findIndex(x=>x.id===s.id);if(i<0){S.sets.push(s);add++}else if(s.v&&S.sets[i].v!==s.v)S.sets[i]=s});S.sets=S.sets.filter(s=>!GONE.includes(s.id));if(add&&d)toast('あたらしい単語セットが '+add+'こ 入りました')}catch(e){}
  S.sets.sort((a,b)=>(a.created||0)-(b.created||0));saveLocal()}
 function saveLocal(){try{localStorage.setItem(LK,JSON.stringify({cfg:S.cfg,sets:S.sets,prog:S.prog}))}catch(e){}}
 const wq={};
@@ -204,7 +205,7 @@ function subscribe(db){const seen={};let n=0;
  db.doc('app/config').onSnapshot(s=>{if(s.exists)S.cfg=Object.assign(clone(DEF),s.data());mark('c')},fail);
  db.collection('sets').onSnapshot(s=>{S.sets=s.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>(a.created||0)-(b.created||0));mark('s')},fail);
  db.collection('progress').onSnapshot(s=>{const p={};s.docs.forEach(d=>p[d.id]=d.data());S.prog=p;mark('p')},fail)}
-let syncing=false;async function syncSets(){if(syncing||!S.db)return;syncing=true;try{const r=await fetch('data/sets.json',{cache:'no-cache'});const arr=await r.json();const have=new Set(S.sets.map(x=>x.id));const add=arr.filter(x=>!have.has(x.id));
+let syncing=false;async function syncSets(){if(syncing||!S.db)return;syncing=true;try{const r=await fetch('data/sets.json',{cache:'no-cache'});const arr=await r.json();const have=new Set(S.sets.map(x=>x.id));const cur={};S.sets.forEach(x=>cur[x.id]=x);const add=arr.filter(x=>!have.has(x.id)||(x.v&&cur[x.id].v!==x.v));for(const id of GONE)if(have.has(id))await S.db.doc('sets/'+id).delete();
  for(const x of add)await S.db.doc('sets/'+x.id).set(x);if(add.length)toast('あたらしい単語セットが '+add.length+'こ 入りました')}catch(e){}syncing=false}
 function acctModal(){const A=fbInit();const u=A&&A.currentUser;
  $('#modal').innerHTML=`<div class="modal"><div class="panel"><h3>記録の保存先</h3>${S.db&&u?`<p>☁ 家族で共有中（${esc(u.email)}）。どの端末でも同じ記録が見られます。</p>
@@ -214,7 +215,7 @@ function acctModal(){const A=fbInit();const u=A&&A.currentUser;
  <div class="row"><button data-act="gclose">あとで</button><span class="sp"></span><button class="pri" data-act="login">Googleでログイン</button></div>`}</div></div>`;
  const f=$('#impF');if(f)f.onchange=async()=>{try{const x=JSON.parse(await f.files[0].text());if(x.cfg&&x.cfg.users){const c=clone(S.cfg);x.cfg.users.forEach(v=>{const w=c.users.find(z=>z.id===v.id);if(w)w.name=v.name});await S.db.doc('app/config').set(c)}
   if(x.prog)await mergeProg(S.db,x.prog,true);$('#modal').innerHTML=''}catch(e){toast('取り込めませんでした')}}}
-const BUILD='202612082157';
+const BUILD='202612082201';
 function checkUpdate(){fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{if(v.b&&v.b!==BUILD){const k='eitango-reload-'+v.b;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.reload()}}}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function init(){
