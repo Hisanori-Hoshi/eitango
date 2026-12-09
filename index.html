@@ -215,7 +215,7 @@ function acctModal(){const A=fbInit();const u=A&&A.currentUser;
  <div class="row"><button data-act="gclose">あとで</button><span class="sp"></span><button class="pri" data-act="login">Googleでログイン</button></div>`}</div></div>`;
  const f=$('#impF');if(f)f.onchange=async()=>{try{const x=JSON.parse(await f.files[0].text());if(x.cfg&&x.cfg.users){const c=clone(S.cfg);x.cfg.users.forEach(v=>{const w=c.users.find(z=>z.id===v.id);if(w)w.name=v.name});await S.db.doc('app/config').set(c)}
   if(x.prog)await mergeProg(S.db,x.prog,true);$('#modal').innerHTML=''}catch(e){toast('取り込めませんでした')}}}
-const BUILD='202612082201';
+const BUILD='202612091922';
 function checkUpdate(){fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{if(v.b&&v.b!==BUILD){const k='eitango-reload-'+v.b;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.reload()}}}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function init(){
@@ -298,8 +298,8 @@ const hdOn=()=>{try{return localStorage.getItem(HDK)!=='off'}catch(e){return tru
 const setHd=v=>{try{localStorage.setItem(HDK,v?'on':'off')}catch(e){}};
 const hasHD=w=>HAS.has(String(w||'').toLowerCase());
 let HIDX={};const BUN={};
-fetch('v2/index.json').then(r=>r.ok?r.json():{}).then(a=>{HIDX=a||{};HAS=new Set(Object.keys(HIDX));if(view==='admin'||view==='quiz')render()}).catch(()=>{});
-const getBun=id=>BUN[id]||(BUN[id]=fetch('v2/'+id+'.json').then(r=>r.ok?r.json():null).catch(()=>null).then(x=>{if(!x)delete BUN[id];return x}));
+fetch('v2/index.json?b='+BUILD).then(r=>r.ok?r.json():{}).then(a=>{HIDX=a||{};HAS=new Set(Object.keys(HIDX));if(view==='admin'||view==='quiz')render()}).catch(()=>{});
+const getBun=id=>BUN[id]||(BUN[id]=fetch('v2/'+id+'.json?b='+BUILD).then(r=>r.ok?r.json():null).catch(()=>null).then(x=>{if(!x)delete BUN[id];return x}));
 const b64ab=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
 function loadAud(w){w=String(w).toLowerCase();if(!HAS.has(w))return Promise.resolve(null);if(AUD[w])return AUD[w];
  AUD[w]=getBun(HIDX[w]).then(d=>d&&d[w]?b64ab(d[w]):null).then(b=>{const ac=ensureAC();if(!b||!ac)return null;
