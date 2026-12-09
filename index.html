@@ -178,7 +178,7 @@ const saveCfg=()=>put('app/config',S.cfg), saveSet=s=>put('sets/'+s.id,s), saveP
 
 const FBC={apiKey:"AIzaSyC2RjBRhcH3X1UkW-LxsazSihN630FToSU",authDomain:"eitango-68874.firebaseapp.com",projectId:"eitango-68874",storageBucket:"eitango-68874.firebasestorage.app",messagingSenderId:"414036296492",appId:"1:414036296492:web:0a331bdba7420b1026e289"};
 const FAM='families/hoshi/';let FBA=null,FBU=null;
-function fbInit(){if(FBA!==null)return FBA;try{if(!window.firebase){FBA=false;return FBA}firebase.initializeApp(FBC);try{firebase.firestore().enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}FBA=firebase.auth()}catch(e){FBA=false}return FBA}
+function fbInit(){if(FBA!==null)return FBA;try{if(!window.firebase){FBA=false;return FBA}firebase.initializeApp(FBC);const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(!IOS){try{firebase.firestore().enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}}FBA=firebase.auth()}catch(e){FBA=false}return FBA}
 const fsWrap=fs=>({doc:p=>fs.doc(FAM+p),collection:p=>fs.collection(FAM+p)});
 const setBadge=()=>{const b=$('#store');if(!b)return;b.textContent=S.db?'☁ 共有中':'ログイン';b.style.background=S.db?'rgba(255,255,255,.2)':'#fff';b.style.color=S.db?'#fff':'#c0502f'};
 async function login(){const A=fbInit();if(!A){toast('ネットにつながっていません');return}const pv=new firebase.auth.GoogleAuthProvider();pv.setCustomParameters({prompt:'select_account'});
@@ -215,7 +215,8 @@ function acctModal(){const A=fbInit();const u=A&&A.currentUser;
  <div class="row"><button data-act="gclose">あとで</button><span class="sp"></span><button class="pri" data-act="login">Googleでログイン</button></div>`}</div></div>`;
  const f=$('#impF');if(f)f.onchange=async()=>{try{const x=JSON.parse(await f.files[0].text());if(x.cfg&&x.cfg.users){const c=clone(S.cfg);x.cfg.users.forEach(v=>{const w=c.users.find(z=>z.id===v.id);if(w)w.name=v.name});await S.db.doc('app/config').set(c)}
   if(x.prog)await mergeProg(S.db,x.prog,true);$('#modal').innerHTML=''}catch(e){toast('取り込めませんでした')}}}
-const BUILD='202612091922';
+window.addEventListener('error',e=>{try{toast('エラー：'+(e.message||'').slice(0,80))}catch(_){}});window.addEventListener('unhandledrejection',e=>{try{const m=(e.reason&&(e.reason.message||e.reason.code))||'';if(m)toast('エラー：'+String(m).slice(0,80))}catch(_){}});
+const BUILD='202612092000';
 function checkUpdate(){fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{if(v.b&&v.b!==BUILD){const k='eitango-reload-'+v.b;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.reload()}}}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function init(){
@@ -282,6 +283,7 @@ function devSpeak(word,acc,done,voice){let fired=false;const fin=()=>{if(!fired)
 // 音の出だしが切れないように：ボタン押下の瞬間に音声出力を起こしておく
 let AC=null;
 function ensureAC(){
+ if(AC&&AC.state==='closed')AC=null;
  if(AC)return AC;
  try{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
   const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C();
@@ -299,9 +301,13 @@ const setHd=v=>{try{localStorage.setItem(HDK,v?'on':'off')}catch(e){}};
 const hasHD=w=>HAS.has(String(w||'').toLowerCase());
 let HIDX={};const BUN={};
 fetch('v2/index.json?b='+BUILD).then(r=>r.ok?r.json():{}).then(a=>{HIDX=a||{};HAS=new Set(Object.keys(HIDX));if(view==='admin'||view==='quiz')render()}).catch(()=>{});
-const getBun=id=>BUN[id]||(BUN[id]=fetch('v2/'+id+'.json?b='+BUILD).then(r=>r.ok?r.json():null).catch(()=>null).then(x=>{if(!x)delete BUN[id];return x}));
+const withTO=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+const BUNQ=[];const getBun=id=>{if(BUN[id])return BUN[id];BUNQ.push(id);while(BUNQ.length>4){delete BUN[BUNQ.shift()]}
+ return BUN[id]=fetch('v2/'+id+'.json?b='+BUILD).then(r=>r.ok?r.json():null).catch(()=>null).then(x=>{if(!x)delete BUN[id];return x})};
+const AUDQ=[];
 const b64ab=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
 function loadAud(w){w=String(w).toLowerCase();if(!HAS.has(w))return Promise.resolve(null);if(AUD[w])return AUD[w];
+ AUDQ.push(w);while(AUDQ.length>40){delete AUD[AUDQ.shift()]}
  AUD[w]=getBun(HIDX[w]).then(d=>d&&d[w]?b64ab(d[w]):null).then(b=>{const ac=ensureAC();if(!b||!ac)return null;
   return new Promise(res=>{try{const pr=ac.decodeAudioData(b,res,()=>res(null));if(pr&&pr.catch)pr.catch(()=>res(null))}catch(e){res(null)}})}).catch(()=>null);
  AUD[w].then(x=>{if(!x)delete AUD[w]});return AUD[w]}
@@ -315,12 +321,13 @@ function exHtml(w){const e=EX[String(w||'').toLowerCase()];if(!e)return '';
 function stopHD(){try{if(hdSrc){hdSrc.onended=null;hdSrc.stop()}}catch(e){}hdSrc=null}
 function sayWord(word,acc,done,voice,silent){
  if(!(hdOn()&&hasHD(word)))return speak(word,acc,done,voice,silent);
- let fired=false;const fin=()=>{if(!fired){fired=true;done&&done()}};
- loadAud(word).then(buf=>{const ac=AC;
-  if(!buf||!ac)return speak(word,acc,()=>fin(),voice,silent);
+ let fired=false,gone=false;const fin=()=>{if(!fired){fired=true;done&&done()}};
+ const guard=setTimeout(()=>{if(!gone){gone=true;speak(word,acc,()=>fin(),voice,silent)}},3500);
+ withTO(loadAud(word),3000).then(buf=>{if(gone)return;gone=true;clearTimeout(guard);const ac=AC;
+  if(!buf||!ac||ac.state==='closed')return speak(word,acc,()=>fin(),voice,silent);
   try{if(ac.state!=='running')ac.resume()}catch(e){}
   stopHD();try{speechSynthesis.cancel()}catch(e){}
-  const src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.onended=fin;hdSrc=src;src.start(0);
+  try{const src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.onended=fin;hdSrc=src;src.start(0)}catch(e){return speak(word,acc,()=>fin(),voice,silent)}
   setTimeout(fin,buf.duration*1000+1500)})}
 
 /* ---------- Claudeの声（どの端末でも同じ高音質）。使えないときは端末の声 ---------- */
