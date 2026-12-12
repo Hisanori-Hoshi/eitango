@@ -216,7 +216,7 @@ function acctModal(){const A=fbInit();const u=A&&A.currentUser;
  const f=$('#impF');if(f)f.onchange=async()=>{try{const x=JSON.parse(await f.files[0].text());if(x.cfg&&x.cfg.users){const c=clone(S.cfg);x.cfg.users.forEach(v=>{const w=c.users.find(z=>z.id===v.id);if(w)w.name=v.name});await S.db.doc('app/config').set(c)}
   if(x.prog)await mergeProg(S.db,x.prog,true);$('#modal').innerHTML=''}catch(e){toast('取り込めませんでした')}}}
 window.addEventListener('error',e=>{try{toast('エラー：'+(e.message||'').slice(0,80))}catch(_){}});window.addEventListener('unhandledrejection',e=>{try{const m=(e.reason&&(e.reason.message||e.reason.code))||'';if(m)toast('エラー：'+String(m).slice(0,80))}catch(_){}});
-const BUILD='202612121900';
+const BUILD='202612121924';
 function checkUpdate(){fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{if(v.b&&v.b!==BUILD){const k='eitango-reload-'+v.b;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.reload()}}}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function init(){
@@ -374,12 +374,12 @@ function judgeText(word,alts,mode){
  return false}
 function listen(onAlts){
  if(!SR||micBlocked)return null;
- const ctl={stopped:false,r:null,prev:'',abort(){this.stopped=true;try{this.r&&this.r.abort()}catch(e){}},stop(){this.stopped=true;try{this.r&&this.r.stop()}catch(e){}}};
+ const ctl={stopped:false,paused:false,r:null,prev:'',abort(){this.stopped=true;try{this.r&&this.r.abort()}catch(e){}},stop(){this.stopped=true;try{this.r&&this.r.stop()}catch(e){}},pause(){if(this.stopped||this.paused)return;this.paused=true;try{this.r&&this.r.abort()}catch(e){}},resume(){if(this.stopped||!this.paused)return;this.paused=false;setTimeout(()=>{if(!this.stopped&&!this.paused&&Q&&Q.phase==='answer')run()},120)}};
  const run=()=>{try{const r=new SR();ctl.r=r;r.lang='en-US';r.continuous=true;r.interimResults=true;r.maxAlternatives=5;let cur='';
   r.onresult=e=>{let full='';for(let i=0;i<e.results.length;i++)full+=' '+e.results[i][0].transcript;cur=full;const all=(ctl.prev+' '+full).trim();const alts=[all];
    const L=e.results[e.results.length-1];for(let j=1;j<L.length;j++)alts.push(all.replace(L[0].transcript,L[j].transcript));onAlts(alts,all)};
   r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){micBlocked=true;ctl.stopped=true;if(Q&&Q.phase==='answer'){Q.mic=false;updHeard('マイクが使えないため、時間のあとに自分で◯×をつけます')}}};
-  r.onend=()=>{ctl.prev=(ctl.prev+' '+cur).trim();if(!ctl.stopped&&Q&&Q.phase==='answer')setTimeout(()=>{if(!ctl.stopped&&Q&&Q.phase==='answer')run()},150)};
+  r.onend=()=>{ctl.prev=(ctl.prev+' '+cur).trim();cur='';if(ctl.r!==r)return;if(!ctl.stopped&&!ctl.paused&&Q&&Q.phase==='answer')setTimeout(()=>{if(!ctl.stopped&&!ctl.paused&&Q&&Q.phase==='answer')run()},150)};
   r.start();return true}catch(e){return false}};
  if(!run()){micBlocked=true;return null}
  return ctl}
@@ -723,7 +723,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
  else if(a==='tip'){const t=document.getElementById('tip-'+el.dataset.u);if(t)t.textContent=el.dataset.tip}
  else if(a==='start'){quitQ();startSession(el.dataset.id)}
  else if(a==='quit'){quitQ();view='sets';render()}
- else if(a==='again'&&Q)sayWord(Q.cur.w,Q.cur.acc,null,Q.cur.v);
+ else if(a==='again'&&Q){const rec=Q.phase==='answer'&&Q.rec&&Q.rec.pause?Q.rec:null;if(rec)rec.pause();const n=Q.againN=(Q.againN||0)+1;sayWord(Q.cur.w,Q.cur.acc,()=>{if(rec&&Q&&Q.rec===rec&&Q.againN===n)rec.resume()},Q.cur.v)}
  else if(a==='reveal'&&Q&&(Q.phase==='speak'||Q.phase==='answer')){clearInterval(Q.timer);clearTimeout(Q.delay);if(Q.rec){try{Q.rec.abort()}catch(e){}Q.rec=null}Q.phase='judge';render();sayWord(Q.cur.w,Q.cur.acc,null,Q.cur.v)}
  else if(a==='hd'){setHd(el.checked);render()}
  else if(a==='hdtest'){wakeAudio();if(hasHD('peach'))sayWord('peach','en-US',null);else toast('録音ファイルを読みこみ中です')}
