@@ -39,6 +39,7 @@ input,select,textarea{font-size:17px;border:2px solid var(--line);background:var
 @keyframes pbob{50%{transform:translateY(-3px) scaleY(.97)}}@keyframes pbreath{50%{transform:scaleY(.93) scaleX(1.04)}}@keyframes pjoy{30%{transform:translateY(-20px) scaleY(1.08) scaleX(.94)}60%{transform:scaleY(.82) scaleX(1.12)}}
 .pet .zz{position:absolute;right:-6px;top:-10px;font-weight:800;color:#8a7b70;font-size:13px;opacity:0;transition:opacity .4s}.pet.sleep .zz{opacity:1}
 .pbub{position:absolute;max-width:230px;background:#fff;color:#2a2420;border:2px solid #2a2420;border-radius:16px;padding:8px 12px;font-size:15px;font-weight:800;line-height:1.45;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}.pbub.on{opacity:1;transform:none}
+.hbig{display:flex;gap:10px;align-items:center;justify-content:center;font-size:19px;font-weight:800;line-height:1.45;margin:8px 0 12px}.hbig b{color:#d9480f}.hwords{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.hw{display:flex;flex-direction:column;align-items:center;border:2px solid #ffc9d6;background:#fff5f8;border-radius:14px;padding:6px 10px;min-width:72px}.hw img{width:48px;height:48px}.hw b{font-size:20px}.hw small{color:var(--mute)}.hsay{color:#c2255c}.pbub{cursor:pointer}.pbub.on{pointer-events:auto}
 .pbub::after{content:"";position:absolute;left:var(--tx,24px);bottom:-9px;width:14px;height:14px;background:#fff;border-right:2px solid #2a2420;border-bottom:2px solid #2a2420;transform:rotate(45deg)}
 .pheart{position:absolute;font-size:17px;color:#ff6b81;animation:pup 1.1s ease-out forwards}@keyframes pup{to{transform:translateY(-44px);opacity:0}}
 .ipa{font-family:"Lucida Sans Unicode","Arial Unicode MS","Segoe UI","Noto Sans",system-ui,sans-serif;font-size:18px;color:var(--mute);letter-spacing:.02em;margin:-2px 0 6px}
@@ -78,6 +79,7 @@ input,select,textarea{font-size:17px;border:2px solid var(--line);background:var
 .ucard{min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:22px;border-radius:24px}
 .ava{width:76px;height:76px;border-radius:22px;display:grid;place-items:center;font:700 38px Fredoka,"M PLUS Rounded 1c",sans-serif;color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.18)}
 .ucard small{font-size:14px;color:var(--mute);font-weight:500}
+.ucard{padding-top:14px;padding-bottom:12px}.ucard .pgoal.hgoal{color:#c2255c;margin-top:-8px}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px}
 .scard{text-align:left;padding:16px 18px;border-radius:20px;display:flex;flex-direction:column;gap:6px;min-height:150px}
 .scard h3{font-size:21px}.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--line);font-weight:500}
@@ -235,7 +237,7 @@ function acctModal(){const A=fbInit();const u=A&&A.currentUser;
  const f=$('#impF');if(f)f.onchange=async()=>{try{const x=JSON.parse(await f.files[0].text());if(x.cfg&&x.cfg.users){const c=clone(S.cfg);x.cfg.users.forEach(v=>{const w=c.users.find(z=>z.id===v.id);if(w)w.name=v.name});await S.db.doc('app/config').set(c)}
   if(x.prog)await mergeProg(S.db,x.prog,true);$('#modal').innerHTML=''}catch(e){toast('取り込めませんでした')}}}
 window.addEventListener('error',e=>{try{toast('エラー：'+(e.message||'').slice(0,80))}catch(_){}});window.addEventListener('unhandledrejection',e=>{try{const m=(e.reason&&(e.reason.message||e.reason.code))||'';if(m)toast('エラー：'+String(m).slice(0,80))}catch(_){}});
-const BUILD='202612151715';
+const BUILD='202612151945';
 function checkUpdate(){fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{if(v.b&&v.b!==BUILD){const k='eitango-reload-'+v.b;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.reload()}}}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function init(){
@@ -652,8 +654,41 @@ const palsOf=u=>u&&Array.isArray(u.pals)&&u.pals.length?u.pals.slice(0,2):(u&&u.
 const todayQ=uid=>((dailyOf(uid)||{})[ymd(Date.now())]||{}).n||0;
 const hanaOf=uid=>{try{return growth(uid).f}catch(e){return 0}};
 function palGoal(uid){const q=todayQ(uid),g=genkiOf(q);return g<3?`あと ${GSTEP[g]-q}もんで「${GNAME[g+1]}」`:'きょうは さいこうに げんき！'}
+/* はなまで あと なんかい（単語ごとに 4かい つづけて◯で さく） */
+function hanaNear(uid){const now=Date.now(),L=[];
+ for(const s of S.sets){const p=S.prog[keyOf(uid,s.id)];if(!p||!p.cards)continue;
+  for(const it of s.words){const c=p.cards[it.w];if(!c||Math.max(c.b||0,c.s||0)>=4)continue;L.push({w:it.w,ja:it.ja||'',s,need:4-(c.s||0),due:c.due<=now})}}
+ return L.sort((a,b)=>(a.need-b.need)||(b.due-a.due))}
+function hanaPlan(uid){const L=hanaNear(uid);if(!L.length)return null;const top=L[0];const same=L.filter(x=>x.s===top.s&&x.need===top.need);
+ return {need:top.need,set:top.s,words:same.slice(0,4),more:same.length,n1:L.filter(x=>x.need===1).length}}
+const hanaTimes=n=>n>1?`あと ${n}かい つづけて せいかい`:'あと 1かい せいかい';
+function hanaLine(uid){const h=hanaPlan(uid);if(!h)return 'セットで 4かい つづけて せいかいすると、はなが さくよ！';
+ return `${hanaTimes(h.need)}で「${h.words[0].w}」の はなが さくよ！`}
+function hanaShort(uid){const h=hanaPlan(uid);if(!h)return '';return h.n1?`🌸 あと1かいで さく ことば ${h.n1}こ`:`🌸 ${hanaTimes(h.need)}で さく`}
+/* タップしたときの おしゃべり（日本語＝端末の声を高めに、英単語＝いつもの声） */
+function jaVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang));for(const k of ['Kyoko','O-ren','Nanami','Haruka','Google'])
+ {const v=vs.find(x=>x.name.includes(k));if(v)return v}return vs[0]||null}catch(e){return null}}
+const PVOX={mochi:{p:1.9,r:1.1},tane:{p:1.6,r:1.0},kumo:{p:1.25,r:.85}};
+function jaSay(t,kind,done){let f=0;const fin=()=>{if(!f){f=1;done&&done()}};
+ try{const u=new SpeechSynthesisUtterance(t.replace(/\s+/g,''));u.lang='ja-JP';const v=jaVoice();if(v)u.voice=v;const x=PVOX[kind]||PVOX.mochi;u.pitch=x.p;u.rate=x.r;u.volume=1;
+  u.onend=fin;u.onerror=fin;setTimeout(fin,9000);speechSynthesis.speak(u)}catch(e){fin()}}
+let talkId=0;
+function petTalk(kind,uid){if(Q&&(Q.phase==='speak'||Q.phase==='answer'))return;
+ const id=++talkId,ok=()=>id===talkId;try{speechSynthesis.cancel()}catch(e){}stopHD();
+ const pre={mochi:'ぽよ！',tane:'',kumo:'ふぁ…'}[kind]||'',h=hanaPlan(uid);
+ if(!h)return jaSay(pre+'4かいつづけてせいかいすると、はながさくよ！',kind);
+ jaSay(pre+hanaTimes(h.need)+'で',kind,()=>{if(!ok())return;sayWord(h.words[0].w,'en-US',()=>{if(ok())jaSay('の、はながさくよ！',kind)})})}
+function hanaModal(uid,kind){const u=S.cfg.users.find(x=>x.id===uid);if(!u)return;const h=hanaPlan(uid),n=String(u.name).split(/\s/)[0];petTalk(kind||palsOf(u)[0],uid);
+ const body=h?`<div class="hbig">${icF(34)}<div><b>${hanaTimes(h.need)}</b>で<br>はなが さくよ！</div></div>
+ <div class="hwords">${h.words.map(x=>`<span class="hw">${IMG.has(x.w)?`<img src="img/${encodeURIComponent(x.w)}.svg?b=${BUILD}" alt="">`:''}<b>${esc(x.w)}</b><small>${esc(x.ja)}</small></span>`).join('')}</div>
+ <p class="muted" style="text-align:center">「${esc(h.set.name)}」で でてくるよ${h.more>h.words.length?`（ほかにも ${h.more-h.words.length}こ）`:''}${h.n1>h.more&&h.need===1?`<br>ぜんぶで あと1かいの ことばが ${h.n1}こ あるよ`:''}</p>`
+ :`<div class="hbig">${icF(34)}<div>セットで <b>4かい つづけて せいかい</b>すると<br>はなが さくよ！</div></div>`;
+ $('#modal').innerHTML=`<div class="modal"><div class="panel"><h3>${esc(n)}の はな まで あと すこし</h3>${body}
+ <div class="row"><button data-act="gclose">とじる</button><button id="hpals">あいぼうを かえる</button><span class="sp"></span>${h?'<button class="pri" id="hgo">これを やる！</button>':''}</div></div></div>`;
+ $('#hpals').onclick=()=>palsModal(uid);
+ if(h)$('#hgo').onclick=()=>{talkId++;$('#modal').innerHTML='';quitQ();curUser=u;startSession(h.set.id)}}
 function palCard(u){const q=todayQ(u.id),h=hanaOf(u.id);
- return `<span class="pals" data-act="pals" data-id="${esc(u.id)}" role="button" aria-label="あいぼうを えらぶ">${palsOf(u).map(k=>palArt(k,q,h)).join('')}</span><small class="pgoal">${esc(palGoal(u.id))}</small>`}
+ return `<span class="pals" data-act="pals" data-id="${esc(u.id)}" role="button" aria-label="はなまで あと なんかい？">${palsOf(u).map(k=>palArt(k,q,h)).join('')}</span><small class="pgoal">${esc(palGoal(u.id))}</small>${hanaShort(u.id)?`<small class="pgoal hgoal">${esc(hanaShort(u.id))}</small>`:''}`}
 function palsModal(uid){const u=S.cfg.users.find(x=>x.id===uid);if(!u)return;let sel=palsOf(u).slice();const q=todayQ(uid),h=hanaOf(uid);
  const draw=()=>{$('#modal').innerHTML=`<div class="modal"><div class="panel"><h3>${esc(String(u.name).split(/\s/)[0])}の あいぼう</h3><p class="muted">2ひきまで えらべるよ</p>
   <div class="palpick">${['tane','mochi','kumo'].map(k=>`<button data-pk="${k}" aria-pressed="${sel.includes(k)}">${palArt(k,Math.max(q,10),h)}<span>${PNAME[k]}</span></button>`).join('')}</div>
@@ -663,7 +698,7 @@ function palsModal(uid){const u=S.cfg.users.find(x=>x.id===uid);if(!u)return;let
 function palResult(){if(!Q||!Q.user)return '';const u=Q.user,q1=todayQ(u.id),q0=Q.q0||0,h=hanaOf(u.id),g0=genkiOf(q0),g1=genkiOf(q1);
  const ks=palsOf(u);const up=g1>g0;
  const msg=up?`「${GNAME[g1]}」に なったよ！`:(g1<3?`あと ${GSTEP[g1]-q1}もんで「${GNAME[g1+1]}」に なるよ`:'きょうは さいこうに げんき！');
- return `<div class="palres">${ks.map(k=>`<div class="ba"><div>${palArt(k,q0,h)}<small>けさ</small></div><b class="ar">→</b><div class="${up?'grow':''}">${palArt(k,q1,h)}<small>いま</small></div></div>`).join('')}<div class="psay">${esc(msg)}</div></div>`}
+ return `<div class="palres">${ks.map(k=>`<div class="ba"><div>${palArt(k,q0,h)}<small>けさ</small></div><b class="ar">→</b><div class="${up?'grow':''}">${palArt(k,q1,h)}<small>いま</small></div></div>`).join('')}<div class="psay">${esc(msg)}</div><div class="psay hsay">🌸 ${esc(hanaLine(u.id))}</div></div>`}
 const PETLINES={kumo:['はぁ…{n}、がんばってて えらい…','ぼくは ねてるけど、{n}は すごいね','{goal}…いっしょに やろ','ごろごろ…はなが {hana}こ も さいてる','きょう {today}もん。もう じゅうぶん えらい'],
  mochi:['やったね！はなが {hana}こ！','きょう {today}もん！ぽよーん！','{goal}！ がんばろ！','{streak}にち れんぞく！すごすぎ！','{n}の えいご、かっこいい！'],
  tane:['はなが {hana}こ。わたしも のびたよ！','{goal}だよ','れんしゅうは わたしの おみずだよ','きょう {today}もん。ちょっと おおきく なった','あと {next}こで つぎの すがたに なるよ']};
@@ -678,11 +713,11 @@ function petAdd(kind,owner){const el=document.createElement('div');el.className=
  el.innerHTML='<div class="pw"></div>';PET.layer.appendChild(el);
  const p={el,kind,owner,x:Math.random()*(innerWidth-80),y:innerHeight-130,tx:0,ty:0,state:'walk',until:0,flip:false,key:''};petPick(p);petPaint(p);
  el.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();petReact(p)});PET.list.push(p);requestAnimationFrame(()=>el.classList.add('in'))}
-function petSay(p,t){if(!PET.bub){PET.bub=document.createElement('div');PET.bub.className='pbub';PET.layer.appendChild(PET.bub)}const b=PET.bub;b.textContent=t;b.classList.add('on');
+function petSay(p,t,ms){if(!PET.bub){PET.bub=document.createElement('div');PET.bub.className='pbub';PET.bub.setAttribute('role','button');PET.bub.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();PET.bub.classList.remove('on');if(PET.hu)hanaModal(PET.hu)});PET.layer.appendChild(PET.bub)}const b=PET.bub;b.textContent=t;b.classList.add('on');
  const bw=Math.min(230,b.offsetWidth),bx=Math.max(6,Math.min(innerWidth-bw-6,p.x+36-bw/2));b.style.left=bx+'px';b.style.top=Math.max(8,p.y-b.offsetHeight-8)+'px';b.style.setProperty('--tx',Math.max(10,Math.min(bw-24,p.x+36-bx-7))+'px');
- clearTimeout(PET.bubT);PET.bubT=setTimeout(()=>b.classList.remove('on'),2800)}
+ clearTimeout(PET.bubT);PET.bubT=setTimeout(()=>b.classList.remove('on'),ms||2800)}
 function petReact(p){p.state='joy';p.until=performance.now()+1400;const st=petStats(p.owner),L=PETLINES[p.kind];
- petSay(p,L[PET.line++%L.length].replace(/\{(\w+)\}/g,(m,k)=>st[k]));
+ if(p.owner){PET.hu=p.owner.id;petSay(p,({tane:'🌱 ',mochi:'ぽよ！',kumo:'ふぁ…'}[p.kind]||'')+hanaLine(p.owner.id),5000);petTalk(p.kind,p.owner.id)}else petSay(p,L[PET.line++%L.length].replace(/\{(\w+)\}/g,(m,k)=>st[k]));
  if(p.kind!=='kumo')for(let i=0;i<3;i++){const h=document.createElement('span');h.className='pheart';h.textContent=p.kind==='tane'?'🌱':'♥';h.style.left=(p.x+16+i*14)+'px';h.style.top=(p.y+2)+'px';h.style.animationDelay=(i*.12)+'s';PET.layer.appendChild(h);setTimeout(()=>h.remove(),1500)}}
 function petTick(now){const dt=Math.min(50,now-PET.last);PET.last=now;
  for(const p of PET.list){if(p.state!=='walk'){if(now>p.until){p.state='walk';petPick(p)}}
@@ -719,13 +754,13 @@ function render(){
  else if(view==='board')app.innerHTML=boardView(S.cfg.users.filter(u=>!u.hidden),'home');
  else if(view==='admin')app.innerHTML=adminView();
 }
-function setsView(){const u=curUser;
+function setsView(){const u=curUser;const NEAR={};for(const x of hanaNear(u.id))if(x.need===1)NEAR[x.s.id]=(NEAR[x.s.id]||0)+1;
  const SO=['フォニックス LEVEL','英検5級レベル','英検4級レベル','英検3級レベル','英検準2級レベル','TOEIC 800レベル','TOEIC 900めざせ','そのほか'];
  const list=S.sets.slice().sort((a,b)=>(SO.indexOf(series(a.name))-SO.indexOf(series(b.name)))||((a.level||1)-(b.level||1))||((a.created||0)-(b.created||0)));
  return `<div class="hd">${ava(u,uIdx(u))}<h2>${esc(u.name)}</h2><span class="sp"></span><button data-act="stats">がんばりボード</button><button data-act="home">ひとをかえる</button></div>
  ${list.length?[...new Set(list.map(s=>series(s.name)))].map(gname=>`<h3 class="grp">${esc(gname)}</h3><div class="sets">${list.filter(s=>series(s.name)===gname).map(s=>{const c=counts(u.id,s);
   return `<button class="scard" data-act="start" data-id="${esc(s.id)}"><h3>${esc(s.name)}</h3>
-  <div class="chips"><span class="chip">${esc(bandLab(s.band))}</span><span class="chip">レベル${esc(s.level||1)}</span><span class="chip">${c.n}語</span>${s.band===u.band?'<span class="chip" style="background:var(--sun);color:#1d2a30">おすすめ</span>':''}</div>
+  <div class="chips"><span class="chip">${esc(bandLab(s.band))}</span><span class="chip">レベル${esc(s.level||1)}</span><span class="chip">${c.n}語</span>${s.band===u.band?'<span class="chip" style="background:var(--sun);color:#1d2a30">おすすめ</span>':''}${(NEAR[s.id]||0)?`<span class="chip" style="background:#ffe1ea;color:#b0284f">🌸 あと1かいで さく ${NEAR[s.id]}</span>`:''}</div>
   <div class="bar" aria-label="覚えた${c.m} 学習中${c.l} 未学習${c.fresh}"><i style="width:${c.m/c.n*100}%;background:var(--ok)"></i><i style="width:${c.l/c.n*100}%;background:var(--sun)"></i></div>
   <div class="due"><span>ふくしゅう <b>${c.due}</b></span><span>あたらしい <b>${c.fresh}</b></span></div></button>`}).join('')}</div>`).join('')
  :`<div class="empty"><p>まだ単語セットがありません。</p><button class="pri" data-act="gate">おとなの設定で単語を登録</button></div>`}`}
@@ -828,7 +863,7 @@ let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on
 /* ---------- 操作 ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
  if(a==='start'||a==='next'||a==='again'||a==='reveal')wakeAudio();
- if(a==='pals'){palsModal(el.dataset.id);return}
+ if(a==='pals'){hanaModal(el.dataset.id);return}
  if(a==='user'){curUser=S.cfg.users.find(u=>u.id===el.dataset.id);view='sets';render()}
  else if(a==='home'){quitQ();view='home';render()}
  else if(a==='sets'){quitQ();view='sets';render()}
@@ -855,7 +890,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
  else if(a==='acct')acctModal();
  else if(a==='login'){$('#modal').innerHTML='';login()}
  else if(a==='logout'){firebase.auth().signOut();$('#modal').innerHTML='';toast('ログアウトしました')}
- else if(a==='gclose')$('#modal').innerHTML='';
+ else if(a==='gclose'){talkId++;$('#modal').innerHTML=''}
  else if(a==='tab'){tab=el.dataset.t;render()}
  else if(a==='addSets'){let {out}=parseWords($('#aText').value);if(!out.length){toast('登録できる単語がありません');return}
   const size=Math.max(5,Math.min(100,+$('#aSize').value||30)),to=$('#aTo').value;let base=$('#aName').value.trim()||'新しいセット',band=$('#aBand').value,level=+$('#aLv').value;
