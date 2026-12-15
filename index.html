@@ -237,7 +237,7 @@ function acctModal(){const A=fbInit();const u=A&&A.currentUser;
  const f=$('#impF');if(f)f.onchange=async()=>{try{const x=JSON.parse(await f.files[0].text());if(x.cfg&&x.cfg.users){const c=clone(S.cfg);x.cfg.users.forEach(v=>{const w=c.users.find(z=>z.id===v.id);if(w)w.name=v.name});await S.db.doc('app/config').set(c)}
   if(x.prog)await mergeProg(S.db,x.prog,true);$('#modal').innerHTML=''}catch(e){toast('取り込めませんでした')}}}
 window.addEventListener('error',e=>{try{toast('エラー：'+(e.message||'').slice(0,80))}catch(_){}});window.addEventListener('unhandledrejection',e=>{try{const m=(e.reason&&(e.reason.message||e.reason.code))||'';if(m)toast('エラー：'+String(m).slice(0,80))}catch(_){}});
-const BUILD='202612152150';
+const BUILD='202612152215';
 function checkUpdate(){fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{if(v.b&&v.b!==BUILD){const k='eitango-reload-'+v.b;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');location.reload()}}}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function init(){
@@ -666,21 +666,19 @@ function hanaLine(uid){const h=hanaPlan(uid);if(!h)return 'セットで 4かい 
  return `${hanaTimes(h.need)}で はなが さくよ！ ことばは「${h.words[0].w}」`}
 function hanaShort(uid){const h=hanaPlan(uid);if(!h)return '';return h.n1?`🌸 あと1かいで さく ことば ${h.n1}こ`:`🌸 ${hanaTimes(h.need)}で さく`}
 /* タップしたときの おしゃべり（日本語＝端末の声を高めに、英単語＝いつもの声） */
-function jaVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang));for(const k of ['Kyoko','O-ren','Nanami','Haruka','Google'])
- {const v=vs.find(x=>x.name.includes(k));if(v)return v}return vs[0]||null}catch(e){return null}}
-const PVOX={mochi:{p:1.9,r:1.1},tane:{p:1.6,r:1.0},kumo:{p:1.25,r:.85}};
-function jaSay(t,kind,done){let f=0;const fin=()=>{if(!f){f=1;done&&done()}};
- try{const u=new SpeechSynthesisUtterance(t.replace(/\s+/g,''));u.lang='ja-JP';const v=jaVoice();if(v)u.voice=v;const x=PVOX[kind]||PVOX.mochi;u.pitch=x.p;u.rate=x.r;u.volume=1;
-  u.onend=fin;u.onerror=fin;setTimeout(fin,9000);speechSynthesis.speak(u)}catch(e){fin()}}
+const TALKB={};
+function playClip(url,done){let f=0;const fin=()=>{if(!f){f=1;done&&done()}};const ac=ensureAC();if(!ac)return fin();
+ const go=buf=>{try{if(ac.state!=='running')ac.resume();stopHD();const s=ac.createBufferSource();s.buffer=buf;s.connect(ac.destination);s.onended=()=>{if(hdSrc===s)hdSrc=null;fin()};hdSrc=s;s.start(0)}catch(e){fin()}};
+ if(TALKB[url])return go(TALKB[url]);
+ withTO(fetch(url).then(r=>r.arrayBuffer()).then(b=>new Promise((res,rej)=>ac.decodeAudioData(b,res,rej))),6000).then(b=>{if(!b)return fin();TALKB[url]=b;go(b)}).catch(fin)}
 let talkId=0,talking=false;
-function hushTalk(){talkId++;if(talking){talking=false;try{speechSynthesis.cancel()}catch(e){}stopHD()}}
+function hushTalk(){talkId++;if(talking){talking=false;stopHD()}}
 function petTalk(kind,uid){if(Q&&(Q.phase==='speak'||Q.phase==='answer'))return;
- if(Q&&(hdSrc||(window.speechSynthesis&&speechSynthesis.speaking)))return;
+ if(Q&&hdSrc)return;
  hushTalk();talking=true;const id=talkId,ok=()=>id===talkId,end=()=>{if(ok())talking=false};
  try{const ac=ensureAC();if(ac&&ac.state!=='running')ac.resume()}catch(e){}
- const pre={mochi:'ぽよ！',tane:'',kumo:'ふぁ…'}[kind]||'',h=hanaPlan(uid);
- if(!h)return jaSay(pre+'4かいつづけてせいかいすると、はながさくよ！',kind,end);
- jaSay(pre+hanaTimes(h.need)+'で、はながさくよ。ことばは、',kind,()=>{if(!ok())return;sayWord(h.words[0].w,'en-US',end)})}
+ const h=hanaPlan(uid),n=h?Math.min(4,Math.max(1,h.need)):0;kind=PNAME[kind]?kind:'mochi';
+ playClip(`talk/${kind}_${n}.mp3?b=${BUILD}`,()=>{if(!ok())return;if(!h)return end();sayWord(h.words[0].w,'en-US',end)})}
 function hanaModal(uid,kind){const u=S.cfg.users.find(x=>x.id===uid);if(!u)return;const h=hanaPlan(uid),n=String(u.name).split(/\s/)[0];petTalk(kind||palsOf(u)[0],uid);
  const body=h?`<div class="hbig">${icF(34)}<div><b>${hanaTimes(h.need)}</b>で<br>はなが さくよ！</div></div>
  <div class="hwords">${h.words.map(x=>`<span class="hw">${IMG.has(x.w)?`<img src="img/${encodeURIComponent(x.w)}.svg?b=${BUILD}" alt="">`:''}<b>${esc(x.w)}</b><small>${esc(x.ja)}</small></span>`).join('')}</div>
